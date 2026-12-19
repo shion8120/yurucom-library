@@ -1,0 +1,17 @@
+# ゆるコン図書館
+
+[公開サイトを開く](https://shion8120.github.io/yurucom-library/)
+
+[ゆるコンピュータ科学ラジオ](https://www.youtube.com/@yurucom)の非公式索引です。分野別のタグや書名・著者名で検索できます。[ゆる言語学ラジオの初期4回](https://www.youtube.com/playlist?list=PL911pe0HjN9iZEulk_blX31GEnnTzcXOW)も含みます。各回のタイトル・概要欄・目次をもとに整理しています。口頭のみで言及した文献や非公開動画は網羅していません。
+
+## 更新の仕組み
+
+GitHub Actions が毎時17分・47分に[公式チャンネルの公開フィード](https://www.youtube.com/feeds/videos.xml?channel_id=UCpLu0KjNy616-E95gPx7LZg)を確認します。配信側の反映やジョブの混雑によって掲載が遅れる場合があります。
+
+- 初期収録分は catalog.json、新着は updates.json で管理。取得した概要欄の全文は保存しません。
+- 新着の要約はタイトル・導入文・目次から話題を抽出して組み立てます。タグは分野の用語や言い回しから判定します。参考資料は概要欄から書誌とURLを抽出し、既存の書誌と照合します。外部の生成AIサービスは使用しません。
+- 動画IDで重複を防止し、フィード掲載中に概要欄が変わった新着回は再処理します。自動処理の結果には誤りがありえます。原典は各回のYouTubeリンクからご確認ください。
+- 取得・検証に失敗した場合は公開中の版を保持します。次の定期実行で再試行し、公開済みの版と内容が一致したときは再配信を省きます。
+- しおりや視聴状況はブラウザ内に保存します。閲覧者の検索履歴や保存状況を管理者に送る機能はありません。動画のサムネイルはYouTubeから読み込みます。
+
+手動確認は Actions の「Update and publish the library」から実行できます。ローカルでは Python 3.11 以降で `python sync.py`、`python test_update.py`、`python build.py` の順に実行します。配信対象は dist 内の静的ファイルです。

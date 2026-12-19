@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="ゆるコン図書館">
+<link rel="canonical" href="https://shion8120.github.io/yurucom-library/">
+<meta name="theme-color" content="#ece8ff">
+<meta name="description" content="ゆるコンピュータ科学ラジオの非公式動画索引。ゆる言語学ラジオの初期回から、分野タグ・目次・参考文献を横断検索できます。">
+<title>ゆるコン図書館｜ゆるコンピュータ科学ラジオ 非公式アーカイブ</title>
+<link rel="icon" href="data:image/svg+xml;base64,@@ICON@@">
+<style>@@STYLE@@</style>
+</head>
+<body>
+<a class="skip" href="#results">一覧へ移動</a>
+<header><div class="wrap mast">
+ <a class="brand" href="#" data-action="home">@@LOGO@@ゆるコン図書館</a>
+ <nav aria-label="メイン">
+  <button data-page="videos"><i data-icon="video"></i>動画一覧</button>
+  <button data-page="refs"><i data-icon="library"></i>参考資料</button>
+  <button data-page="saved"><i data-icon="bookmark"></i>保存済み<span id="savedCount"></span></button>
+ </nav>
+ <div class="tools"><button data-action="random" class="random"><i data-icon="shuffle"></i>おまかせ</button>
+ <button data-action="about" class="plain" aria-label="このサイトについて" title="このサイトについて"><i data-icon="info"></i></button></div>
+</div></header>
+<main>
+ <section class="hero" aria-labelledby="heroTitle">
+ <svg viewBox="0 0 1440 300" class="sky" preserveAspectRatio="none" aria-hidden="true">
+ <path fill="#fff" opacity=".55" d="M0 185h29v12h22v16h25v11h26v16h55v11h26v26h80v23H0zM1440 43h-34v13h-19v19h-32v12h-15v13h100zM968 37h-33V26h-37v10h-19v13h-19v8h108zM725 238h42v-15h24v-19h26v-11h39v10h18v7h51v36H725z"/>
+ <path fill="#dcd4ff" d="M1440 157h-32v15h-29v17h-23v18h-28v22h-40v33h-76v11h-93v14H921v-9h-71v-11h-66v-9h-54v10h-27v11h-63v8h-73v13h873zM0 260h29v14h28v8h31v10h66v8H0z"/>
+ <path fill="#d1c6ff" d="M1440 231h-34v15h-43v20h-42v11h-23v9h-51v14h193z"/>
+ </svg>
+ <div class="wrap hero-body">
+ <div class="intro">
+ <h1 id="heroTitle">ゆるコンピュータ<br class="narrow">科学ラジオ</h1>
+ <p>全<span id="total">@@N@@</span>本の動画と、番組で紹介された本・論文を横断検索。</p>
+ <form id="search" role="search">
+  <i data-icon="search"></i>
+  <input id="q" type="search" autocomplete="off" aria-label="キーワード検索" placeholder="キーワード、書名、著者名で検索" maxlength="150">
+  <button type="button" id="clearQ" class="plain" data-action="clearQ" aria-label="検索語を消す" hidden><i data-icon="x"></i></button>
+  <button type="submit" class="primary">検索</button>
+ </form>
+ <div class="quick" id="quick"></div>
+ </div>
+ <div class="hero-picture">@@ART@@</div>
+ </div>
+ </section>
+ <section class="wrap results" id="results" aria-label="検索結果" tabindex="-1">
+ <div class="bar">
+  <h2 id="heading"></h2>
+  <div class="controls">
+   <button data-action="filters" class="filter"><i data-icon="sliders"></i>絞り込み<span id="nFilters"></span></button>
+   <label class="sort"><i data-icon="sort"></i><select id="sort" aria-label="並べ替え"></select><i data-icon="down"></i></label>
+   <div class="switch" aria-label="表示形式"><button data-view="grid" aria-label="グリッド表示" title="グリッド表示"><i data-icon="grid"></i></button><button data-view="list" aria-label="リスト表示" title="リスト表示"><i data-icon="list"></i></button></div>
+  </div>
+ </div>
+ <div id="active"></div><div id="refTypes"></div>
+ <div id="cards"></div>
+ <div id="more"></div>
+ </section>
+</main>
+<footer><div class="wrap"><span>ゆるコン図書館　非公式アーカイブ</span><small id="recent"></small><button data-action="about">収録範囲と出典</button><button data-action="csv">検索結果をCSVで保存</button><a href="https://www.youtube.com/@yurucom" target="_blank" rel="noopener noreferrer">公式チャンネル<i data-icon="out"></i></a></div></footer>
+<button class="totop" title="ページ上部へ" aria-label="ページ上部へ" data-action="top" hidden><i data-icon="up"></i></button>
+<dialog id="modal" aria-labelledby="modalTitle"><div id="dialogBody"></div></dialog>
+<div class="sr" role="status" id="countStatus"></div>
+<div class="notice" id="notice" role="status" hidden></div>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>@@JS@@</script>
+</body>
+</html>

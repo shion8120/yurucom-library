@@ -1,0 +1,164 @@
+"""Sync the public YouTube feed. No user credentials, API keys or remote AI calls."""
+from __future__ import annotations
+import copy
+import datetime as dt
+import hashlib
+import json
+from pathlib import Path
+import re
+import time
+import unicodedata
+from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ET
+
+from classify import classify
+from newrefs import extract_refs
+
+ROOT = Path(__file__).resolve().parent
+ID = 'UCpLu0KjNy616-E95gPx7LZg'
+FEED = f'https://www.youtube.com/feeds/videos.xml?channel_id={ID}'
+JST = dt.timezone(dt.timedelta(hours=9))
+VIDEO = re.compile(r'[a-zA-Z0-9_-]{11}')
+EMAIL = re.compile(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}')
+STAMP = re.compile(r'^\s*[▶▷・-]?\s*[\[(]?((?:\d{1,3}:)?\d{1,3}:\d{2})[\])]?\s*[-–|｜]?\s*(.+)$')
+
+def request(url: str, max_bytes: int) -> bytes:
+    req = Request(url, headers={'User-Agent':'YurucomLibrary/1.0 (public feed reader)',
+                                'Accept-Language':'ja-JP,ja;q=0.9'})
+    with urlopen(req, timeout=22) as response:
+        body = response.read(max_bytes+1)
+    if len(body)>max_bytes:
+        raise ValueError("Unexpected response length")
+    return body
+
+def read_feed(raw: bytes) -> list[dict]:
+    root = ET.fromstring(raw)
+    if root.findtext('{*}channelId') not in {ID, ID[2:]}:
+        raise ValueError('Unexpected channel')
+    results = {}
+    for entry in root.findall('{*}entry'):
+        vid = entry.findtext('{*}videoId') or ''
+        if not VIDEO.fullmatch(vid) or entry.findtext('{*}channelId') != ID:
+            raise ValueError('Unexpected video identity')
+        stamp = dt.datetime.fromisoformat(entry.findtext('{*}published').replace('Z','+00:00')).astimezone(JST)
+        if stamp > dt.datetime.now(JST):
+            continue
+        title = (entry.findtext('{*}title') or '').strip()
+        description = (entry.findtext('{*}group/{*}description') or '').strip()
+        if not title or title.lower() in ('private video','deleted video'):
+            continue
+        description = EMAIL.sub('',description).replace('\u2060','').replace('\u200b','')
+        results[vid] = dict(id=vid,title=EMAIL.sub('',title),description=description,published=stamp.isoformat())
+    if not results:
+        raise ValueError('Empty feed')
+    return sorted(results.values(),key=lambda r:r['published'])
+
+def fetch():
+    for attempt in range(3):
+        try:
+            return read_feed(request(FEED, 2_000_000))
+        except Exception as err:
+            print('Feed unavailable:',type(err).__name__)
+            if attempt==2:
+                raise
+            time.sleep(6*(attempt+1))
+
+def player(vid):
+    """Supplement RSS descriptions with runtime and live status when available."""
+    assert VIDEO.fullmatch(vid)
+    try:
+        raw=request('https://www.youtube.com/watch?v='+vid+'&hl=ja&gl=JP',7_000_000).decode('utf8')
+        player=json.JSONDecoder().raw_decode(raw.split('var ytInitialPlayerResponse = ',1)[1])[0]
+        info=player.get('videoDetails',{})
+        if info.get('videoId')!=vid or info.get('channelId')!=ID:
+            return {}
+        mf=player.get('microformat',{}).get('playerMicroformatRenderer',{})
+        broadcast=mf.get('liveBroadcastDetails',{})
+        if info.get('isUpcoming') or info.get('isLive') or broadcast.get('isLiveNow'):
+            return {'pending':True}
+        return {'duration':int(info.get('lengthSeconds') or 0),
+                'live':bool(info.get('isLiveContent') or broadcast),
+                'description':EMAIL.sub('',info.get('shortDescription') or ''),
+                'title':EMAIL.sub('',info.get('title') or '')}
+    except (ValueError,AttributeError,TypeError,OSError,IndexError):
+        print('Runtime not available yet:',vid)
+        return {}
+
+def chapters(text,duration):
+    raw=unicodedata.normalize('NFKC',text)
+    heading=re.search(r'^【[^】]*(?:目次|タイムスタンプ|チャプター)[^】]*】\s*$',raw,re.M)
+    if heading:
+        raw=raw[heading.end():]
+    output=[]
+    for line in raw.splitlines():
+        if line.strip().startswith('【') and (heading or output):break
+        m=STAMP.fullmatch(line)
+        if not m or 'http' in line:continue
+        parts=[int(x) for x in m[1].split(':')]
+        if any(n>=60 for n in parts[1:]):continue
+        seconds=sum(n*60**p for p,n in enumerate(reversed(parts)))
+        if (output and seconds<=output[-1][0]) or (duration and seconds>=duration):continue
+        output.append([seconds,m[2].strip()[:100]])
+    return output if heading or len(output)>=2 else []
+
+def signature(row):
+    return hashlib.sha256((row['title']+'\n'+row['published']+'\n'+row['description']).encode()).hexdigest()
+
+def merge(base, saved, entries, lookup=player):
+    """Leave reviewed episodes intact. Only auto-indexed entries may be revised."""
+    changes=copy.deepcopy(saved)
+    reviewed={v['id'] for v in base['videos']}
+    allowed=sorted({tag for v in base['videos'] for tag in v['tags']})
+    for item in entries:
+        vid=item['id']
+        if vid in reviewed:continue
+        previous=changes.get(vid,{})
+        digest=signature(item)
+        if previous.get('signature')==digest and previous.get('duration') and not previous.get('incomplete'):
+            continue
+        extra=lookup(vid)
+        if extra.get('pending'):continue
+        duration=extra.get('duration') or previous.get('duration') or 0
+        title=extra.get('title') or item['title']
+        desc=item['description']
+        if len(extra.get('description',''))>len(desc)+25:
+            desc=extra['description']
+        if not desc and previous:continue
+        toc=chapters(desc,duration)
+        summary,tags=classify(title,desc,toc,allowed)
+        refs=extract_refs(desc,base['refs'])
+        if not summary.strip():summary=title+'をテーマにした回です。'
+        if previous and not refs and previous.get('sources'):
+            refs=previous['sources']
+        if previous and not toc and previous.get('chapters'):
+            toc=[x for x in previous['chapters'] if not duration or x[0]<duration]
+        stamp=dt.datetime.fromisoformat(item['published']).astimezone(JST)
+        row=dict(id=vid,title=title,date=stamp.strftime('%Y%m%d'),published=item['published'],
+                 duration=duration,live=extra.get('live',previous.get('live',False)),
+                 summary=summary,tags=tags or ['その他'],chapters=toc,sources=refs,
+                 incomplete=not bool(desc.strip()) or bool(re.search('【参考文献',desc) and not refs),
+                 signature=digest)
+        if row!=previous:
+            print('Revised' if previous else 'Indexed', vid, len(toc),'chapters',len(refs),'references')
+            changes[vid]=row
+    return changes
+
+def read(file):
+    return json.loads((ROOT/file).read_text(encoding='utf8'))
+
+def main():
+    from build import assemble
+    base=read('catalog.json')
+    prior=read('updates.json')
+    entries=fetch()
+    print('YouTube feed:',len(entries),'entries. Latest:',entries[-1]['id'],entries[-1]['published'])
+    changed=merge(base,prior,entries)
+    assemble(base,changed)
+    if changed!=prior:
+        temp=ROOT/'updates.tmp'
+        temp.write_text(json.dumps(changed,indent=2,ensure_ascii=False,sort_keys=True)+'\n',encoding='utf8')
+        temp.replace(ROOT/'updates.json')
+    else:
+        print('Up to date.')
+if __name__=='__main__':
+    main()
