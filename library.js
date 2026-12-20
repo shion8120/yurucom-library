@@ -34,7 +34,7 @@ const types=['書籍','論文','Web','動画','その他'];
 const symbols=['book','paper','globe','video','library'];
 const pages={videos:'動画一覧',refs:'参考資料',saved:'保存済み'};
 const sorts={new:'新しい順',old:'古い順',short:'短い順',long:'長い順',many:'資料が多い順',name:'タイトル順',freq:'紹介回が多い順'};
-const aliases={AI:'人工知能 artificial intelligence',暗号:'暗号化 cryptography',大規模言語モデル:'LLM 自然言語処理',機械学習:'machine learning 深層学習',生成AI:'生成系AI',ネットワーク:'network',OS:'オペレーティングシステム',Web:'ウェブ',言語設計:'プログラミング言語',暗号資産:'仮想通貨 暗号通貨',データベース:'DB',アルゴリズム:'algorithm',情報理論:'シャノン',量子コンピュータ:'量子計算'};
+const aliases={AI:'人工知能 artificial intelligence',暗号:'暗号化 cryptography',大規模言語モデル:'LLM 自然言語処理',機械学習:'machine learning 深層学習',生成AI:'生成系AI',ネットワーク:'network',OS:'オペレーティングシステム',Web:'ウェブ',言語設計:'プログラミング言語',暗号資産:'仮想通貨 暗号通貨',データベース:'DB',アルゴリズム:'algorithm',情報理論:'シャノン',量子コンピュータ:'量子計算','金融・決済':'フィンテック Fintech'};
 const normalize = text => String(text).normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-96)).replace(/[\s・\-ー–—_、。，]/g,'');
 const counts=new Map();
 refs.forEach((r,i)=>{r.idx=i;r.episodes=[];r.search=normalize([r.title,r.author,r.kind].join('|'))});
@@ -52,7 +52,7 @@ const groups={
  '開発・データ':'プログラミング ソフトウェア開発 API オープンソース ノーコード 言語設計 Lisp マークアップ言語 OS UNIX バグ データベース データ構造 文字コード データ可視化 情報整理 分散システム',
  '通信・セキュリティ':'暗号 セキュリティ 認証 プライバシー 暗号資産 ビットコイン インターネット ネットワーク 通信 Web 検索エンジン Google Wikipedia インフラ',
  '機械・メディア':'ハードウェア 半導体 電子回路 メモリ GPU ロボット QRコード ゲーム 音・映像 デザイン VR',
- '人・歴史・社会':'歴史 人物 チューリング ノイマン 社会 ビジネス 仕事術 研究 教育・学習 言語学 哲学 心理学 読書 本・映画',
+ '人・歴史・社会':'歴史 人物 チューリング ノイマン 社会 ビジネス 金融・決済 仕事術 研究 教育・学習 言語学 哲学 心理学 読書 本・映画',
  '番組・企画':'初期回 入門 ゲスト おたより クイズ 雑談 リスナー ライブ 日常 用語・名前'
 };
 
@@ -300,7 +300,7 @@ function about(){
  const n=videos.filter(v=>v.refs.length).length, chapters=videos.reduce((n,v)=>n+v.chapters.length,0);
  openPanel('ゆるコン図書館について',`<div class="panel-pad prose">
  <p>「ゆるコンピュータ科学ラジオ」の公開動画を、分野や参考資料から探せる非公式の索引です。番組や出演者とは関係ありません。</p>
- <h3>収録範囲</h3><p>初回の全件照合は${db.asof}です。その後は公式の新着フィードを約30分ごとに確認し、公開された動画を追加します。${ext('https://www.youtube.com/@yurucom','公式チャンネル')}の通常動画${videos.length-early-live}本、ライブ${live}本、${ext('https://www.youtube.com/playlist?list=PL911pe0HjN9iZEulk_blX31GEnnTzcXOW','ゆる言語学ラジオの初期4回')}（#63〜66）の計${videos.length}本です。${ext('https://www.youtube.com/playlist?list=PL0GEQcnC7e3auBOwpAdGRufSsy-uomSJP','公式の全まとめ')}で初回確認時に非公開だった3枠と、テーマ別リストにのみあった非公開2枠は除いています。一覧の本編番号は通常動画の公開順です。公開日は日本時間です。</p>
+ <h3>収録範囲</h3><p>初回の全件照合は${db.asof}です。毎時17分・47分に公式フィードの確認を予約し、新しい動画を追加します。${ext('https://www.youtube.com/@yurucom','公式チャンネル')}の通常動画${videos.length-early-live}本、ライブ${live}本、${ext('https://www.youtube.com/playlist?list=PL911pe0HjN9iZEulk_blX31GEnnTzcXOW','ゆる言語学ラジオの初期4回')}（#63〜66）の計${videos.length}本です。${ext('https://www.youtube.com/playlist?list=PL0GEQcnC7e3auBOwpAdGRufSsy-uomSJP','公式の全まとめ')}で初回確認時に非公開だった3枠と、テーマ別リストにのみあった非公開2枠は除いています。一覧の本編番号は通常動画の公開順です。公開日は日本時間です。</p>
  <h3>要約・タグ・目次</h3><p>各回のタイトル、公式の概要欄、目次から独自に要約・分類しています。タグは全${tags.length}種で、複数のタグを選べます。時刻付き目次は全${chapters.toLocaleString()}項目です。字幕や全編の聞き取りに基づく索引ではありません。</p>
  <h3>本・論文とその他の資料</h3><p>${n}本から書籍${refs.filter(r=>r.kind==='書籍').length}点、論文${refs.filter(r=>r.kind==='論文').length}点を含む${refs.length}点を整理しました。資料名と種別で同じものをまとめています。書籍には漫画・雑誌、論文には学位論文などを含みます。原論文や書名を補った項目は詳細に注記しました。</p>
  <p>番組共通の告知などは除きました。口頭でのみ紹介された資料や非公開情報は網羅していません。紹介先には番組が掲載した購入リンクや短縮URLも含まれます。リンク先の内容は変更されることがあります。</p>

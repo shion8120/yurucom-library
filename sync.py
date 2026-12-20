@@ -2,6 +2,7 @@
 from __future__ import annotations
 import copy
 import datetime as dt
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -84,6 +85,47 @@ def player(vid):
         print('Runtime not available yet:',vid)
         return {}
 
+def listing_times(raw):
+    """Read time badges when a watch page omits videoDetails on a hosted runner."""
+    doc=json.JSONDecoder().raw_decode(raw.split('var ytInitialData = ',1)[1])[0]
+    if doc.get('metadata',{}).get('channelMetadataRenderer',{}).get('externalId')!=ID:
+        return {}
+    times={}
+    stack=[doc['contents']]
+    while stack:
+        node=stack.pop()
+        if isinstance(node,list):
+            stack.extend(node)
+        elif isinstance(node,dict):
+            if 'lockupViewModel' not in node:
+                stack.extend(node.values())
+                continue
+            card=node['lockupViewModel']
+            vid=card.get('contentId','')
+            if not VIDEO.fullmatch(vid) or card.get('contentType')!='LOCKUP_CONTENT_TYPE_VIDEO':
+                continue
+            for row in card.get('contentImage',{}).get('thumbnailViewModel',{}).get('overlays',[]):
+                for badge in row.get('thumbnailBottomOverlayViewModel',{}).get('badges',[]):
+                    label=badge.get('thumbnailBadgeViewModel',{}).get('text','')
+                    if re.fullmatch(r'(?:\d{1,3}:)?\d{1,3}:[0-5]\d',label):
+                        times[vid]=sum(int(n)*60**i for i,n in enumerate(reversed(label.split(':'))))
+    return times
+
+@lru_cache(maxsize=1)
+def channel_durations():
+    try:
+        raw=request('https://www.youtube.com/channel/'+ID+'/videos?hl=ja',8_000_000)
+        return listing_times(raw.decode('utf8'))
+    except (ValueError,AttributeError,KeyError,TypeError,OSError,IndexError):
+        print('Channel durations unavailable. Retrying at the next scheduled update.')
+        return {}
+
+def metadata(vid):
+    info=player(vid)
+    if not info.get('pending') and not info.get('duration'):
+        info['duration']=channel_durations().get(vid,0)
+    return info
+
 def chapters(text,duration):
     raw=unicodedata.normalize('NFKC',text)
     heading=re.search(r'^【[^】]*(?:目次|タイムスタンプ|チャプター)[^】]*】\s*$',raw,re.M)
@@ -104,11 +146,11 @@ def chapters(text,duration):
 def signature(row):
     return hashlib.sha256((row['title']+'\n'+row['published']+'\n'+row['description']).encode()).hexdigest()
 
-def merge(base, saved, entries, lookup=player):
+def merge(base, saved, entries, lookup=metadata):
     """Leave reviewed episodes intact. Only auto-indexed entries may be revised."""
     changes=copy.deepcopy(saved)
     reviewed={v['id'] for v in base['videos']}
-    allowed=sorted({tag for v in base['videos'] for tag in v['tags']})
+    allowed=sorted({tag for v in base['videos'] for tag in v['tags']} | {'金融・決済'})
     for item in entries:
         vid=item['id']
         if vid in reviewed:continue

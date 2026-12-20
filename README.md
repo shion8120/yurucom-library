@@ -6,7 +6,7 @@
 
 ## 更新の仕組み
 
-GitHub Actions が毎時17分・47分に[公式チャンネルの公開フィード](https://www.youtube.com/feeds/videos.xml?channel_id=UCpLu0KjNy616-E95gPx7LZg)を確認します。配信側の反映やジョブの混雑によって掲載が遅れる場合があります。
+GitHub Actions が毎時17分・47分の設定で[公式チャンネルの公開フィード](https://www.youtube.com/feeds/videos.xml?channel_id=UCpLu0KjNy616-E95gPx7LZg)を確認します。配信側の反映や[GitHub Actionsの混雑](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)によって掲載が遅れる場合があります。
 
 - 初期収録分は catalog.json、新着は updates.json で管理。取得した概要欄の全文は保存しません。
 - 新着の要約はタイトル・導入文・目次から話題を抽出して組み立てます。タグは分野の用語や言い回しから判定します。参考資料は概要欄から書誌とURLを抽出し、既存の書誌と照合します。外部の生成AIサービスは使用しません。

@@ -54,7 +54,8 @@ _RULES = {
     "認証": r"認証|認可|パスワード|パスキー|秘密の(合言葉|質問)|ログイン|生体認証",
     "暗号資産": r"暗号(通貨|資産)|仮想通貨|ブロックチェーン|イーサリアム|ステーブルコイン",
     "ビットコイン": r"ビットコイン|Bitcoin",
-    "インフラ": r"インフラ|電力網|物流|データセンター|IT環境|基幹システム|銀行のシステム",
+    "金融・決済": r"銀行|金融|送金|決済|為替|振り?込(?:み|む|ま|手数料)|預金|口座振替|電子マネー|キャッシュレス|クレジットカード|デビットカード|フィンテック|PayPay|全銀(?:ネット|システム)|ネットバンキング",
+    "インフラ": r"インフラ|電力網|物流|データセンター|IT環境|基幹システム|銀行のシステム|全銀(?:ネット|システム)|決済網|銀行間ネットワーク",
     "ハードウェア": r"ハードウェア|ハードウエア|IoT|ハードとソフト|パソコン|(?<![a-z])PC(?![a-z])|キーボード|マウス|周辺機器|ゲーム機|USB|ハードディスク|HDD|SSD|機械式コンピュータ|ハードの違い|CPU|電卓|タッチ操作|論理回路",
     "半導体": r"半導体|集積回路|ムーアの法則|トランジスタ|シリコンチップ|マイクロプロセッサ|プロセッサ|TPU",
     "電子回路": r"回路|加算器|トランジスタ|論理ゲート|電気信号|抵抗器|真空管",
@@ -167,6 +168,17 @@ def _tags(title, intro, labels, allowed):
     for tag in ("AI","生成AI","暗号","QRコード","セキュリティ","API","計算理論","読書","乱数","電子回路"):
         if score[tag] == 2:
             score[tag] = 3
+    if any("分散合意" in line for line in labels):
+        score["分散システム"] = max(3,score["分散システム"])
+    # A passing mention of a bank can be an example of a system failure.
+    # Give the more specific infrastructure topic precedence when appropriate.
+    if score["金融・決済"] == 3 and _PATTERNS["金融・決済"].findall(intro) == ["銀行"]:
+        score["金融・決済"] = 0
+    if score["金融・決済"] >= 3:
+        if re.search(r"銀行のシステム|決済網|全銀(?:ネット|システム)", title):
+            score["インフラ"] += 1
+        if any(re.search(r"全銀(?:ネット|システム)|決済網|銀行間ネットワーク", line) for line in labels):
+            score["インフラ"] = max(3,score["インフラ"])
     for tag, points in score.copy().items():
         if points < 3:
             continue
@@ -190,6 +202,18 @@ def _label(raw):
 
 
 def _different(a,b):
+    # Word order and particles often change between two versions of the same
+    # question. Compare the shared subject before testing character similarity.
+    if "？" in a and "？" in b:
+        def subjects(text):
+            return set(re.findall(r"[一-龥々]{2,}|[ァ-ヴー]{3,}|[a-z0-9]{2,}",text.lower())) - {
+                "理由", "違い", "方法", "本当", "何故", "問題", "ワケ", "仕組"
+            }
+        left, right = subjects(a), subjects(b)
+        shared = left & right
+        if (sum(map(len, shared)) >= 4 and
+                (left <= right or right <= left or len(shared) >= 2)):
+            return False
     normalize = lambda t: re.sub(r"[\W_]", "", t).lower()
     a,b = normalize(a),normalize(b)
     if not a or not b:
@@ -220,7 +244,7 @@ def _summary(title, intro, labels, tags):
     parts = [_label(x) for x in re.split(r"(?<=[。?!])", intro) if x.strip()]
     # Never treat an isolated question from a later chapter as the theme of
     # the whole episode. The heading may be a joke or an unrelated side story.
-    questions = [x for x in parts[:1] + [title] + labels[:1]
+    questions = [x for x in [title] + parts[:1] + labels[:1]
                  if x.endswith("？") and x.count("？")==1 and 8<=len(x)<=32
                  and not re.search(r"^(?:その|それ|あれ|本当に|一体|答えを|まさか)|[。…]",x)
                  and _balanced(x)]
@@ -235,8 +259,15 @@ def _summary(title, intro, labels, tags):
             continue
         # Prefer distinctive chapter headings related to the main topic.
         weight = sum(2 * bool(_PATTERNS[t].search(line)) for t in tags[:2] if t in _PATTERNS)
+        # Several specific terms within a single field often indicate a
+        # concrete example rather than a comparison with a different field.
+        if tags[0] in _PATTERNS:
+            terms = {m[0].lower() for m in _PATTERNS[tags[0]].finditer(line)}
+            weight += 2 * (len(terms) >= 2)
+        weight -= 3 * bool(question and "？" in line)
+        weight -= 2 * bool(re.search(r"に似て|みたいな|っぽい|なんだっけ|そもそも", line))
         weight += 2 * bool(re.search(r"[a-zA-Z0-9]{2}|[ァ-ヴー]{3}|[一-龥]{3}|「|『",line))
-        weight += 2 * bool(re.search(r"理由|歴史|仕組み|違い|原理|事例|方法|問題|役割|関係|原因|出自|シナリオ|本質", line))
+        weight += 2 * bool(re.search(r"理由|ワケ$|歴史|仕組み|違い|原理|事例|方法|問題|役割|関係|原因|出自|シナリオ|本質|システム$", line))
         weight -= 3 * bool(re.search(r"見てみよう|挑戦しよう|イケてる|予備|楽しもう|新シリーズ|やってみよう|ヤバい|ゲスト紹介",line))
         weight += bool(7<=len(line)<=19)
         topics.append((-weight,i,line))
@@ -249,6 +280,9 @@ def _summary(title, intro, labels, tags):
     # Only noun phrases can be combined directly. Quote a chapter title
     # verbatim when it ends with a verb, euphemism or rhetorical question.
     def phrase(s):
+        s = re.sub(r"無料な(?:ワケ|理由)$", "無料になる理由", s)
+        if s.endswith("システム") and not re.search(r"は|[。！？」『【]", s):
+            return s
         noun=re.search(r"理由|歴史|仕組み|違い|原理|事例|方法|問題|役割|関係|原因|出自|シナリオ|本質|共通点|課題|弱点|使い方|誕生|論文|由来|研究|問題点|影響|歴史|社会|方法|法則|活用|賛否|限界|例|構造|誤解|発展|背景|正体|対策|技術|解決策|事実|現象|工夫|目的|効率化|失敗|数式|法|単語|方式|事件|仕掛け|課題|発想|開発", s)
         return s if noun and s.endswith(noun[0]) and not re.search(r"は|[。！？」『【]",s) else _quote(s)
     if chosen:

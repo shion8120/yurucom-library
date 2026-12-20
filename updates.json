@@ -35,7 +35,7 @@
       ]
     ],
     "date": "20261220",
-    "duration": 0,
+    "duration": 2284,
     "id": "D_XWjrrNEcU",
     "incomplete": false,
     "live": false,
@@ -67,9 +67,10 @@
         "url": "https://www.diem.com/en-us/updates/stuart-levey-statement-diem-asset-sale/"
       }
     ],
-    "summary": "銀行の手数料、高すぎませんか？ 「銀行はなぜ法外な手数料を取る？」を取り上げ、「銀行はインターネットに似てる」にも触れる。",
+    "summary": "銀行の手数料はなぜ高いのか？ PayPayの送金手数料が無料になる理由を取り上げ、全国の銀行を束ねる全銀システムにも触れる。",
     "tags": [
-      "インターネット"
+      "金融・決済",
+      "インフラ"
     ],
     "title": "銀行の手数料はなぜ高いのか？"
   }

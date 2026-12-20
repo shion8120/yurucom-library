@@ -2,7 +2,7 @@
 import copy
 import json
 from build import assemble, render
-from sync import ID, merge, read, read_feed
+from sync import ID, merge, read, read_feed, listing_times
 
 def test():
     base = read('catalog.json')
@@ -48,6 +48,24 @@ https://example.org/form
         try:read_feed(payload)
         except ValueError:pass
         else:raise AssertionError('unexpected feed accepted')
+    badges=[{'thumbnailBadgeViewModel':{'text':'1:02:03'}}]
+    overlays=[{'thumbnailBottomOverlayViewModel':{'badges':badges}}]
+    card={'contentId':'TEST-AI-123','contentType':'LOCKUP_CONTENT_TYPE_VIDEO',
+          'contentImage':{'thumbnailViewModel':{'overlays':overlays}}}
+    doc={'contents':[{'lockupViewModel':card}], 'metadata':{'channelMetadataRenderer':{'externalId':ID}}}
+    payload='var ytInitialData = '+json.dumps(doc)+';'
+    assert listing_times(payload)=={'TEST-AI-123':3723}
+    assert listing_times(payload.replace(ID,'wrong'))=={}
+    bank=dict(items[0],title='銀行の送金手数料はなぜ高い？',description="""【概要】
+銀行の手数料は高すぎる？
+【目次】
+0:00 銀行はなぜ手数料を取る？
+2:15 銀行同士をつなぐ全銀システム
+5:00 スマホ決済の仕組み
+8:00 銀行とインターネットは似ている""")
+    testbank=merge(base,{},[bank],lambda _:{})['TEST-AI-123']
+    assert '金融・決済' in testbank['tags'] and '全銀システム' in testbank['summary']
+    assert testbank['summary'].count('？')<=1
     real=assemble(base,known)
     assert len(real['videos'])==len(base['videos'])+len(known)
     html=render(real).decode()
