@@ -2,7 +2,7 @@
 import copy
 import json
 from build import assemble, render
-from sync import ID, merge, read, read_feed, listing_times
+from sync import ID, merge, read, read_feed, listing_times, from_listings, safe_description
 
 def test():
     base = read('catalog.json')
@@ -66,6 +66,20 @@ https://example.org/form
     testbank=merge(base,{},[bank],lambda _:{})['TEST-AI-123']
     assert '金融・決済' in testbank['tags'] and '全銀システム' in testbank['summary']
     assert testbank['summary'].count('？')<=1
+    link='https://www.youtube.com/redirect?q=https%3A%2F%2Fexample.org%2Farticle'
+    cmd={'innertubeCommand':{'urlEndpoint':{'url':link}}}
+    zero={'innertubeCommand':{'watchEndpoint':{'videoId':'TEST-AI-123'}}}
+    assert safe_description({'content':'0:00 最初','commandRuns':[{'onTap':zero,'length':4}]})=='0:00 最初'
+    assert safe_description({'content':'📖 読む…','commandRuns':[{'onTap':cmd,'startIndex':3,'length':3}]})=='📖 https://example.org/article'
+    first=base['videos'][0]['id']
+    listing=lambda tab:{first:320,'TEST-AI-123':600}
+    restored=from_listings(base,{},listing,lambda _:bank)
+    assert len(restored)==1 and restored['TEST-AI-123']['duration']==600
+    assert from_listings(base,restored,listing,lambda _:1/0)==restored
+    for suspect in ({},{'TEST-AI-123':123}):
+        try:from_listings(base,{},lambda _:suspect,lambda _:1/0)
+        except ValueError:pass
+        else:raise AssertionError('Unconfirmed channel')
     real=assemble(base,known)
     assert len(real['videos'])==len(base['videos'])+len(known)
     html=render(real).decode()

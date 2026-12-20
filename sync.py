@@ -10,6 +10,7 @@ import re
 import time
 import unicodedata
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit, parse_qs
 import xml.etree.ElementTree as ET
 
 from classify import classify
@@ -57,20 +58,60 @@ def read_feed(raw: bytes) -> list[dict]:
 def fetch():
     for attempt in range(3):
         try:
-            return read_feed(request(FEED, 2_000_000))
-        except Exception as err:
-            print('Feed unavailable:',type(err).__name__)
-            if attempt==2:
-                raise
-            time.sleep(6*(attempt+1))
+            entries=read_feed(request(FEED, 2_000_000))
+            print('YouTube feed:',len(entries),'entries. Latest:',entries[-1]['id'],entries[-1]['published'])
+            return entries
+        except (OSError, ValueError, ET.ParseError, AttributeError) as err:
+            print('Feed unavailable:',type(err).__name__,getattr(err,'code',''))
+            if attempt<2:
+                time.sleep(6*(attempt+1))
+    return None
+
+def safe_description(block):
+    """Resolve visually abbreviated links in the official watch-page description."""
+    text=block.get('content','').encode('utf-16le')
+    for run in sorted(block.get('commandRuns',[]),key=lambda r:r.get('startIndex',0),reverse=True):
+        cmd=run.get('onTap',{}).get('innertubeCommand',{})
+        url=cmd.get('urlEndpoint',{}).get('url','')
+        start=run.get('startIndex',0)*2
+        end=start+run.get('length',0)*2
+        if not (0<=start<end<=len(text)):continue
+        if re.fullmatch(r'(?:\d+:)?\d+:\d{2}',text[start:end].decode('utf-16le').strip()):continue
+        if url.startswith(('https://www.youtube.com/redirect?', '/redirect?')):
+            url=parse_qs(urlsplit(url).query).get('q',[''])[0]
+        other=cmd.get('watchEndpoint',{}).get('videoId','')
+        if not url and VIDEO.fullmatch(other) and 'startTimeSeconds' not in cmd.get('watchEndpoint',{}):
+            url='https://www.youtube.com/watch?v='+other
+        if url.startswith(('https://','http://')):
+            text=text[:start]+url.encode('utf-16le')+text[end:]
+    return EMAIL.sub('',text.decode('utf-16le')).replace('\u2060','').replace('\u200b','').strip()
+
+def page_details(raw,vid):
+    """Some public watch pages only expose metadata in the text portion."""
+    doc=json.JSONDecoder().raw_decode(raw.split('var ytInitialData = ',1)[1])[0]
+    if doc.get('currentVideoEndpoint',{}).get('watchEndpoint',{}).get('videoId')!=vid:
+        return {}
+    results=doc['contents']['twoColumnWatchNextResults']['results']['results']['contents']
+    sections={k:v for item in results for k,v in item.items()}
+    info=sections['videoSecondaryInfoRenderer']
+    if info['owner']['videoOwnerRenderer']['navigationEndpoint']['browseEndpoint']['browseId']!=ID:
+        return {}
+    title=''.join(r['text'] for r in sections['videoPrimaryInfoRenderer']['title']['runs'])
+    stamp=re.search(r'<meta itemprop="datePublished" content="([^"]+)"',raw)
+    if not stamp:return {}
+    return dict(title=EMAIL.sub('',title),description=safe_description(info['attributedDescription']),
+                published=stamp[1])
 
 def player(vid):
     """Supplement RSS descriptions with runtime and live status when available."""
     assert VIDEO.fullmatch(vid)
     try:
         raw=request('https://www.youtube.com/watch?v='+vid+'&hl=ja&gl=JP',7_000_000).decode('utf8')
+        if 'var ytInitialPlayerResponse = ' not in raw:
+            return page_details(raw,vid)
         player=json.JSONDecoder().raw_decode(raw.split('var ytInitialPlayerResponse = ',1)[1])[0]
         info=player.get('videoDetails',{})
+        if not info:return page_details(raw,vid)
         if info.get('videoId')!=vid or info.get('channelId')!=ID:
             return {}
         mf=player.get('microformat',{}).get('playerMicroformatRenderer',{})
@@ -79,19 +120,28 @@ def player(vid):
             return {'pending':True}
         return {'duration':int(info.get('lengthSeconds') or 0),
                 'live':bool(info.get('isLiveContent') or broadcast),
+                'published':mf.get('publishDate',''),
                 'description':EMAIL.sub('',info.get('shortDescription') or ''),
                 'title':EMAIL.sub('',info.get('title') or '')}
-    except (ValueError,AttributeError,TypeError,OSError,IndexError):
+    except (ValueError,AttributeError,KeyError,TypeError,OSError,IndexError):
         print('Runtime not available yet:',vid)
         return {}
 
-def listing_times(raw):
+def listing_times(raw,tab=None):
     """Read time badges when a watch page omits videoDetails on a hosted runner."""
     doc=json.JSONDecoder().raw_decode(raw.split('var ytInitialData = ',1)[1])[0]
     if doc.get('metadata',{}).get('channelMetadataRenderer',{}).get('externalId')!=ID:
         return {}
     times={}
-    stack=[doc['contents']]
+    contents=doc['contents']
+    if tab:
+        sections=contents['twoColumnBrowseResultsRenderer']['tabs']
+        views=[s['tabRenderer'] for s in sections if 'tabRenderer' in s]
+        view=next((v for v in views if v.get('selected')),None)
+        if not view or not view['endpoint']['commandMetadata']['webCommandMetadata']['url'].endswith('/'+tab):
+            return {}
+        contents=view['content']['richGridRenderer']['contents']
+    stack=[contents]
     while stack:
         node=stack.pop()
         if isinstance(node,list):
@@ -104,6 +154,7 @@ def listing_times(raw):
             vid=card.get('contentId','')
             if not VIDEO.fullmatch(vid) or card.get('contentType')!='LOCKUP_CONTENT_TYPE_VIDEO':
                 continue
+            times[vid]=0
             for row in card.get('contentImage',{}).get('thumbnailViewModel',{}).get('overlays',[]):
                 for badge in row.get('thumbnailBottomOverlayViewModel',{}).get('badges',[]):
                     label=badge.get('thumbnailBadgeViewModel',{}).get('text','')
@@ -111,11 +162,11 @@ def listing_times(raw):
                         times[vid]=sum(int(n)*60**i for i,n in enumerate(reversed(label.split(':'))))
     return times
 
-@lru_cache(maxsize=1)
-def channel_durations():
+@lru_cache(maxsize=2)
+def channel_durations(tab='videos'):
     try:
-        raw=request('https://www.youtube.com/channel/'+ID+'/videos?hl=ja',8_000_000)
-        return listing_times(raw.decode('utf8'))
+        raw=request('https://www.youtube.com/channel/'+ID+'/'+tab+'?hl=ja',8_000_000)
+        return listing_times(raw.decode('utf8'),tab)
     except (ValueError,AttributeError,KeyError,TypeError,OSError,IndexError):
         print('Channel durations unavailable. Retrying at the next scheduled update.')
         return {}
@@ -125,6 +176,30 @@ def metadata(vid):
     if not info.get('pending') and not info.get('duration'):
         info['duration']=channel_durations().get(vid,0)
     return info
+
+def from_listings(base,prior,listing=channel_durations,lookup=player):
+    """Recover new uploads if RSS is unavailable. Reconcile edits on the next RSS run."""
+    seen={v['id'] for v in base['videos']} | set(prior)
+    entries=[]
+    details={}
+    for tab in ('videos','streams'):
+        durations=listing(tab)
+        if not durations or not seen.intersection(durations):
+            raise ValueError('Cannot verify the official '+tab+' listing')
+        print('Public channel:',tab,len(durations),'items')
+        for vid,seconds in durations.items():
+            if vid in seen:continue
+            info=lookup(vid)
+            if info.get('pending'):continue
+            if not info.get('title') or not info.get('published') or not info.get('description'):
+                raise ValueError('Incomplete watch page for '+vid)
+            stamp=dt.datetime.fromisoformat(info['published'].replace('Z','+00:00'))
+            if not stamp.tzinfo or stamp>dt.datetime.now(JST):continue
+            entries.append(dict(id=vid,title=info['title'],description=info['description'],
+                                published=stamp.astimezone(JST).isoformat()))
+            details[vid]=dict(duration=info.get('duration') or seconds,live=tab=='streams' or info.get('live',False))
+            seen.add(vid)
+    return merge(base,prior,entries,lambda vid:details[vid])
 
 def chapters(text,duration):
     raw=unicodedata.normalize('NFKC',text)
@@ -193,8 +268,11 @@ def main():
     base=read('catalog.json')
     prior=read('updates.json')
     entries=fetch()
-    print('YouTube feed:',len(entries),'entries. Latest:',entries[-1]['id'],entries[-1]['published'])
-    changed=merge(base,prior,entries)
+    if entries is None:
+        print('Using official YouTube video and live listings while the feed is unavailable.')
+        changed=from_listings(base,prior)
+    else:
+        changed=merge(base,prior,entries)
     assemble(base,changed)
     if changed!=prior:
         temp=ROOT/'updates.tmp'
