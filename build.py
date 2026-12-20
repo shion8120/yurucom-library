@@ -12,8 +12,11 @@ from sync import ROOT, VIDEO, read, JST, EMAIL
 
 KINDS = {'書籍','論文','動画','Web','その他'}
 
+def normalized(text):
+    return re.sub(r'\s+', '', unicodedata.normalize('NFKC',text).casefold())
+
 def key(ref):
-    return ref['kind'], re.sub(r'\s+', '', unicodedata.normalize('NFKC',ref['title']).casefold())
+    return ref['kind'], normalized(ref['title'])
 
 def check_link(url):
     if not url:
@@ -54,7 +57,9 @@ def validate(data):
 
 def assemble(base,additions):
     data=copy.deepcopy(base)
-    index={key(r):i for i,r in enumerate(data['refs'])}
+    index={}
+    for i,r in enumerate(data['refs']):
+        index.setdefault(key(r),[]).append(i)
     if set(additions)&{v['id'] for v in data['videos']}:
         raise ValueError('Reviewed episodes cannot be replaced')
     for vid,x in sorted(additions.items(),key=lambda pair:pair[1]['published']):
@@ -64,10 +69,15 @@ def assemble(base,additions):
         for r in x['sources']:
             check_link(r['url'])
             code=key(r)
-            if code not in index:
-                index[code]=len(data['refs'])
+            candidates=index.setdefault(code,[])
+            idx=next((i for i in candidates if r['url'] and data['refs'][i]['url']==r['url']),None)
+            if idx is None:
+                author=normalized(r['author'])
+                idx=next((i for i in candidates if author and normalized(data['refs'][i]['author'])==author),None)
+            if idx is None:
+                idx=len(data['refs'])
                 data['refs'].append(r)
-            idx=index[code]
+                candidates.append(idx)
             if r['url'] and data['refs'][idx]['url']!=r['url']:
                 v['links'][str(idx)]=r['url']
             if idx not in v['refs']:v['refs'].append(idx)

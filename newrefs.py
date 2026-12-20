@@ -17,7 +17,7 @@ _REFS = re.compile(
     r'新刊|卒論|^書籍|^論文|^動画$|^記事$|^その他$|^Web$|^参考$|^資料$|^(?:references|bibliography|sources|further reading)\b', re.I
 )
 _STOP = re.compile(
-    r'^(?:PR\b|広告|提供|協賛|スポンサー|お[知し]らせ|告知|サポーター|親チャンネル|公式(?:SNS|チャンネル)|'
+    r'^(?:PR\b|広告|提供|協賛|スポンサー|プロモーション|タイアップ|お[知し]らせ|告知|サポーター|親チャンネル|公式(?:SNS|チャンネル)|'
     r'プロフィール|おたより|お便り|フォーム|SNS\b|お問い合わせ|お仕事|切り抜き|グッズ|目次|タイムスタンプ|'
     r'収録協力|関連チャンネル|概要|メンバーシップ|chapters\b|timestamps\b|sponsor\b)', re.I
 )
@@ -28,7 +28,7 @@ _BOOK = re.compile(
     r'(?:amazon\.(?:co\.jp|com)|amzn\.to|amzn\.asia|link\.amazon|valuebooks\.jp|hanmoto\.com|'
     r'bookplus\.nikkei\.com|books\.google\.|books\.rakuten\.|book\.|aozora\.gr\.jp|'
     r'oreilly\.|shogakukan\.co\.jp/books/|penguin\.co\.uk/|publishersweekly\.com/97[89]|history\.army\.mil/.+/publications/catalog/|'
-    r'openlibrary\.org/|/isbn/|/books?/97[89]|ndlsearch\.ndl\.go\.jp/)', re.I
+    r'openlibrary\.org/|/isbn/|/books?/(?:detail/|\d{4}/)?97[89](?:-?\d){10}(?=[/?#]|$)|ndlsearch\.ndl\.go\.jp/)', re.I
 )
 _PAPER = re.compile(
     r'(^|\.)(?:doi\.org|arxiv\.org|openreview\.net|aclanthology\.org|dl\.acm\.org|usenix\.org|'
@@ -111,6 +111,9 @@ def _split_title(label, kind):
         if not author and re.fullmatch(r'[（(][^）)]{1,60}(?:著|編)[）)]',suffix.strip()):
             author = suffix.strip()[1:-1]
         author = re.sub(r'(?:著者[：:]|著$|編$|共著$)', '', author).strip(' ・：:')
+        edition=re.fullmatch(r'\s*[（(]\s*(第[0-9０-９]+版)\s*[）)]\s*',suffix)
+        if edition:
+            title += '（'+unicodedata.normalize('NFKC',edition[1])+'）'
         return title.strip(),author
     return label,''
 

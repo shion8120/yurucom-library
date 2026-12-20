@@ -244,7 +244,7 @@ def _summary(title, intro, labels, tags):
     parts = [_label(x) for x in re.split(r"(?<=[。?!])", intro) if x.strip()]
     # Never treat an isolated question from a later chapter as the theme of
     # the whole episode. The heading may be a joke or an unrelated side story.
-    questions = [x for x in [title] + parts[:1] + labels[:1]
+    questions = [x for x in [title] + parts[:1]
                  if x.endswith("？") and x.count("？")==1 and 8<=len(x)<=32
                  and not re.search(r"^(?:その|それ|あれ|本当に|一体|答えを|まさか)|[。…]",x)
                  and _balanced(x)]

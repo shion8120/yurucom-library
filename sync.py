@@ -218,6 +218,10 @@ def chapters(text,duration):
         output.append([seconds,m[2].strip()[:100]])
     return output if heading or len(output)>=2 else []
 
+def explicitly_empty(text, names):
+    raw=unicodedata.normalize('NFKC',text)
+    return bool(re.search(r'^【(?:'+names+r')】[ \t]*(?:[:：][ \t]*)?(?:\n[ \t]*)?(?:特に(?:ありません|なし)|記載なし|該当なし|ありません|なし|無し)[。.]?[ \t]*$',raw,re.M))
+
 def signature(row):
     return hashlib.sha256((row['title']+'\n'+row['published']+'\n'+row['description']).encode()).hexdigest()
 
@@ -245,15 +249,17 @@ def merge(base, saved, entries, lookup=metadata):
         summary,tags=classify(title,desc,toc,allowed)
         refs=extract_refs(desc,base['refs'])
         if not summary.strip():summary=title+'をテーマにした回です。'
-        if previous and not refs and previous.get('sources'):
+        no_refs=explicitly_empty(desc,'参考文献|主要参考文献|参考資料')
+        no_toc=explicitly_empty(desc,'目次|チャプター|タイムスタンプ')
+        if previous and not refs and not no_refs and previous.get('sources'):
             refs=previous['sources']
-        if previous and not toc and previous.get('chapters'):
+        if previous and not toc and not no_toc and previous.get('chapters'):
             toc=[x for x in previous['chapters'] if not duration or x[0]<duration]
         stamp=dt.datetime.fromisoformat(item['published']).astimezone(JST)
         row=dict(id=vid,title=title,date=stamp.strftime('%Y%m%d'),published=item['published'],
                  duration=duration,live=extra.get('live',previous.get('live',False)),
                  summary=summary,tags=tags or ['その他'],chapters=toc,sources=refs,
-                 incomplete=not bool(desc.strip()) or bool(re.search('【参考文献',desc) and not refs),
+                 incomplete=not bool(desc.strip()) or bool(re.search('【参考文献',desc) and not refs and not no_refs),
                  signature=digest)
         if row!=previous:
             print('Revised' if previous else 'Indexed', vid, len(toc),'chapters',len(refs),'references')

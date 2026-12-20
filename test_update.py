@@ -3,6 +3,7 @@ import copy
 import hashlib
 import json
 from build import assemble, render, catalog_bytes
+from newrefs import extract_refs
 from sync import ID, merge, read, read_feed, listing_times, from_listings, safe_description
 
 def test():
@@ -40,6 +41,21 @@ https://example.org/form
     items[0]['description']+='\n</script><script>shouldNeverRun</script>'
     again=merge(base,once,items,lambda _:{})
     assert len(again)==1 and again['TEST-AI-123']['title'].endswith('（補足）')
+    removed=dict(items[0],description="同じ題材の補足。\n【目次】なし\n【参考文献】\n該当なし\n【告知】\n次回のお知らせ")
+    corrected=merge(base,once,[removed],lambda _:dict(duration=250))['TEST-AI-123']
+    assert not corrected['sources'] and not corrected['chapters'] and not corrected['incomplete']
+    bibliography="【参考文献】\n● 大規模言語モデル入門 https://gihyo.jp/book/2023/978-4-297-13633-8\n● キテレツおもしろ自然言語処理 https://www.shoeisha.co.jp/book/detail/9784798170268/\nプロモーション：Notion AI\nhttps://example.org/promotion"
+    editions="【参考文献】\n● 『マスタリングTCP/IP 入門編』（第6版） https://shop.ohmsha.co.jp/shopdetail/000000006383/\n● 『マスタリングTCP/IP 入門編』（第7版） https://www.ohmsha.co.jp/book/9784274235641.html"
+    assert {r['title'][-4:] for r in extract_refs(editions,[])}=={'第6版）','第7版）'}
+    publisher_refs=extract_refs(bibliography,base['refs'])
+    assert len(publisher_refs)==2 and all(r['kind']=='書籍' for r in publisher_refs)
+    assert any(r['author'].startswith('NRIネットコム株式会社') and 'Web技術の基本' in r['title'] for r in base['refs'])
+    different=copy.deepcopy(again)
+    different['TEST-AI-123']['sources']=[dict(title='大規模言語モデル入門',kind='書籍',
+        author='別の著者',url='https://example.org/other-book')]
+    conflict=assemble(base,different)
+    assert conflict['refs'][conflict['videos'][-1]['refs'][0]]['author']=='別の著者'
+    assert len(conflict['refs'])==len(base['refs'])+1
     data=assemble(base,again)
     assert len(data['videos'])==len(base['videos'])+1 and base==old
     assert data['videos'][-1]['auto'] and len(data['videos'][-1]['refs'])==2

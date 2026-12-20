@@ -146,7 +146,7 @@ function find(s){
  let list=all.filter(v=>matches(v,s,words));
  if(s.page==='refs'){
   const subset=new Set(list);
-  return refs.filter(r=>!s.type||s.type===r.kind).map(r=>({...r,episodes:r.episodes.filter(v=>subset.has(v)&&words.every(w=>w.startsWith('#')||includesTerm(r.search,w)||includesTerm(v.search,w)))})).filter(r=>r.episodes.length).sort((a,b)=>s.sort==='freq'?b.episodes.length-a.episodes.length:s.sort==='name'?a.title.localeCompare(b.title,'ja'):s.sort==='old'?a.episodes.at(-1).date-b.episodes.at(-1).date:b.episodes[0].date-a.episodes[0].date);
+  return refs.filter(r=>(!s.type||s.type===r.kind)&&(!types.includes(s.kind)||s.kind===r.kind)).map(r=>({...r,episodes:r.episodes.filter(v=>subset.has(v)&&words.every(w=>w.startsWith('#')||includesTerm(r.search,w)||includesTerm(v.search,w)))})).filter(r=>r.episodes.length).sort((a,b)=>s.sort==='freq'?b.episodes.length-a.episodes.length:s.sort==='name'?a.title.localeCompare(b.title,'ja'):s.sort==='old'?a.episodes.at(-1).date-b.episodes.at(-1).date:b.episodes[0].date-a.episodes[0].date);
  }
  return list.sort((a,b)=>({old:a.date-b.date,short:(a.duration||Infinity)-(b.duration||Infinity),long:b.duration-a.duration,many:b.refs.length-a.refs.length})[s.sort]||0);
 }
@@ -350,6 +350,7 @@ function tabChange(p){
  commit(s);window.scrollTo(0,0);
 }
 const actions={
+ skipResults:()=>{const results=$("#results");results.focus({preventScroll:true});results.scrollIntoView({block:"start"})},
  toSources:()=>$('#sources').scrollIntoView({block:'start'}),toChapters:()=>$('#chapters').scrollIntoView({block:'start'}),toRelated:()=>$('#related').scrollIntoView({block:'start'}),
  home:()=>{commit(defaults());window.scrollTo(0,0)}, tags:showTags,filters:filterPanel,about,
  close:()=>closeModal(),back:()=>{const r=backStack.pop();if(r)detailView(r.video,r.top,true)},
@@ -413,6 +414,15 @@ async function fetchText(resource){
   return await response.text();
  }finally{clearTimeout(timer)}
 }
+function applyLocalReferenceFixes(data){
+ const fix=JSON.parse($('#localReferenceFixes')?.textContent||'[]');
+ for(const [before,after] of fix){
+  const i=data.refs.findIndex(r=>['title','kind','author','url'].every(k=>r[k]===before[k]));
+  if(i<0)continue;
+  data.refs[i]=after;
+  if(before.url!==after.url)for(const v of data.videos)if(v.links[i]===before.url)v.links[i]=after.url;
+ }
+}
 async function verifiedIndex(raw,status){
  if(typeof raw!=='string'||raw.length>18000000||!fingerprint(status.catalogSha256))throw Error('Bad release');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
@@ -433,6 +443,7 @@ async function verifiedIndex(raw,status){
  }
  if(!books.every(r=>types.includes(r.kind)&&text(r.title)&&text(r.author)&&text(r.url))||
     !shows.every(s=>text(s.title)&&/^[\w-]+$/.test(s.id)&&s.videos.every(validID)))throw Error('Bad resources');
+ if(localFile)applyLocalReferenceFixes(data);
  const index=indexCatalog(data);
  if(index.byID.size!==next.length||!videos.every(v=>index.byID.has(v.id))||index.tags.length!==status.tags)throw Error('Missing entries');
  return index;
