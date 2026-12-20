@@ -1,7 +1,8 @@
 """Offline release checks. Test entries are never written to the catalog."""
 import copy
+import hashlib
 import json
-from build import assemble, render
+from build import assemble, render, catalog_bytes
 from sync import ID, merge, read, read_feed, listing_times, from_listings, safe_description
 
 def test():
@@ -83,6 +84,11 @@ https://example.org/form
     real=assemble(base,known)
     assert len(real['videos'])==len(base['videos'])+len(known)
     html=render(real).decode()
+    payload=catalog_bytes(real)
+    version=hashlib.sha256(payload).hexdigest()
+    assert f'name="catalog-version" content="{version}"' in html
+    assert html.split('id="data">',1)[1].split('</script>',1)[0].encode()==payload
+    assert json.loads(payload)==real and 'id="syncNow"' in html
     assert 'TEST-AI-123' not in html and 'TESTTEST01' not in html
     assert json.loads(html.split('id="data">',1)[1].split('</script>',1)[0])['videos'][-1]['id']==real['videos'][-1]['id']
     print("PASS release and update checks")

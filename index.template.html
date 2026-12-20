@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="ゆるコン図書館">
 <link rel="canonical" href="https://shion8120.github.io/yurucom-library/">
 <meta name="theme-color" content="#ece8ff">
+<meta name="catalog-version" content="@@VERSION@@">
 <meta name="description" content="ゆるコンピュータ科学ラジオの非公式動画索引。ゆる言語学ラジオの初期回から、分野タグ・目次・参考文献を横断検索できます。">
 <title>ゆるコン図書館｜ゆるコンピュータ科学ラジオ 非公式アーカイブ</title>
 <link rel="icon" href="data:image/svg+xml;base64,@@ICON@@">
@@ -48,7 +49,13 @@
  </section>
  <section class="wrap results" id="results" aria-label="検索結果" tabindex="-1">
  <div class="bar">
-  <h2 id="heading"></h2>
+  <div class="result-title">
+   <h2 id="heading"></h2>
+   <button id="syncNow" type="button" aria-label="公開版の更新を今すぐ確認" title="公開版の更新を今すぐ確認">
+    <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6M4 14a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/></svg>
+    <span id="syncLabel">自動更新</span>
+   </button>
+  </div>
   <div class="controls">
    <button data-action="filters" class="filter"><i data-icon="sliders"></i>絞り込み<span id="nFilters"></span></button>
    <label class="sort"><i data-icon="sort"></i><select id="sort" aria-label="並べ替え"></select><i data-icon="down"></i></label>

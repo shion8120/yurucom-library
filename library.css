@@ -67,6 +67,21 @@ h1{font-size:clamp(29px,3.08vw,44px);font-weight:900;color:#272044;letter-spacin
 .quick .alltags{background:none;border:0;color:var(--deep);padding-inline:5px;font-weight:700;gap:6px}
 .results{padding:32px 0 60px;min-height:52vh;outline:none;scroll-margin-top:12px}
 .bar{justify-content:space-between;gap:18px;margin-bottom:22px}
+.result-title{display:flex;align-items:center;gap:15px}
+#syncNow{color:#5b5081;font-size:12px;font-weight:550;min-height:36px;gap:5px;padding:0 5px;border-radius:8px;white-space:nowrap}
+#syncNow .ico{width:15px;height:15px;color:var(--accent)}
+#syncNow:hover{color:var(--deep);background:var(--sub)}
+#syncNow[data-failed]{color:#99531c}
+#syncNow[data-failed] .ico{color:currentColor}
+@media(prefers-reduced-motion:no-preference){#syncNow:disabled .ico{animation:turn 1.4s linear infinite}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(max-width:840px){.result-title{gap:7px}.bar{flex-wrap:wrap}}
+@media(max-width:739px){
+ .result-title,.bar .controls{width:100%}
+ .result-title{justify-content:space-between}
+ .controls .switch{margin-left:auto}
+ #syncNow{min-height:32px}
+}
 h2{font-size:23px;letter-spacing:.02em;font-weight:800}
 .bar h2{display:flex;align-items:center;gap:12px}
 .bar h2 span{font-size:14px;font-weight:650;color:#65598d;letter-spacing:.01em;background:#f2effe;border-radius:20px;padding:4px 11px}

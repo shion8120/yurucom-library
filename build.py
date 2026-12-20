@@ -81,13 +81,17 @@ def assemble(base,additions):
     validate(data)
     return data
 
+def catalog_bytes(data):
+    return json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').encode('utf8')
+
 def render(data):
     def asset(s):return (ROOT/s).read_text(encoding='utf8')
     html=asset('index.template.html')
+    payload=catalog_bytes(data)
     replacements={'N':str(len(data['videos'])),'STYLE':asset('library.css'),'ART':asset('workstation.svg'),
         'JS':asset('library.js'),'LOGO':asset('logo.svg'),
         'ICON':base64.b64encode((ROOT/'logo.svg').read_bytes()).decode(),
-        'DATA':json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')}
+        'VERSION':hashlib.sha256(payload).hexdigest(),'DATA':payload.decode('utf8')}
     for k,value in replacements.items():html=html.replace('@@'+k+'@@',value)
     if re.search(r'@@[A-Z]+@@',html) or len(html.encode())>20_000_000:raise ValueError('Invalid build')
     return html.encode('utf8')
@@ -97,9 +101,10 @@ def main():
     dist=ROOT/'dist'
     dist.mkdir(exist_ok=True)
     page=render(data)
-    files={'index.html':page,'logo.svg':(ROOT/'logo.svg').read_bytes()}
+    payload=catalog_bytes(data)
+    files={'index.html':page,'logo.svg':(ROOT/'logo.svg').read_bytes(),'catalog.json':payload}
     for path,content in files.items():(dist/path).write_bytes(content)
-    status=dict(sha256=hashlib.sha256(page).hexdigest(),videos=len(data['videos']),
+    status=dict(sha256=hashlib.sha256(page).hexdigest(),catalogSha256=hashlib.sha256(payload).hexdigest(),videos=len(data['videos']),
                 latest=data['videos'][-1]['id'],references=len(data['refs']),
                 tags=len({t for v in data['videos'] for t in v['tags']}))
     (dist/'status.json').write_text(json.dumps(status)+'\n',encoding='utf8')

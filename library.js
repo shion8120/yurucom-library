@@ -27,26 +27,18 @@ const draw = {
 };
 const icon = k => `<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">${draw[k]}</svg>`;
 $$('i[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
-const db=JSON.parse($('#data').textContent), {videos,refs,series}=db;
-$('#data').remove();
-const all=[...videos].reverse(), byID=new Map(videos.map(v=>[v.id,v]));
+const publicRoot='https://shion8120.github.io/yurucom-library/';
+const localFile=location.protocol==='file:';
+const covers=JSON.parse($('#covers')?.textContent||'{}');
+$('#covers')?.remove();
+let version=$('meta[name="catalog-version"]').content;
+let db,videos,refs,series,all,byID,tags,counts,options;
 const types=['書籍','論文','Web','動画','その他'];
 const symbols=['book','paper','globe','video','library'];
 const pages={videos:'動画一覧',refs:'参考資料',saved:'保存済み'};
 const sorts={new:'新しい順',old:'古い順',short:'短い順',long:'長い順',many:'資料が多い順',name:'タイトル順',freq:'紹介回が多い順'};
 const aliases={AI:'人工知能 artificial intelligence',暗号:'暗号化 cryptography',大規模言語モデル:'LLM 自然言語処理',機械学習:'machine learning 深層学習',生成AI:'生成系AI',ネットワーク:'network',OS:'オペレーティングシステム',Web:'ウェブ',言語設計:'プログラミング言語',暗号資産:'仮想通貨 暗号通貨',データベース:'DB',アルゴリズム:'algorithm',情報理論:'シャノン',量子コンピュータ:'量子計算','金融・決済':'フィンテック Fintech'};
 const normalize = text => String(text).normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-96)).replace(/[\s・\-ー–—_、。，]/g,'');
-const counts=new Map();
-refs.forEach((r,i)=>{r.idx=i;r.episodes=[];r.search=normalize([r.title,r.author,r.kind].join('|'))});
-for(const v of all){
- v.series=series.filter(s=>s.videos.includes(v.id));
- v.books=v.refs.map(i=>v.links[i]?{...refs[i],url:v.links[i]}:refs[i]);v.books.forEach(b=>b.episodes.push(v));
- v.tags.forEach(t=>counts.set(t,(counts.get(t)||0)+1));
- v.search=normalize([v.title,v.id,v.summary,v.num,v.date,v.num.startsWith('初期')?'ゆる言語学ラジオ':'ゆるコンピュータ科学ラジオ',
-  ...v.tags.flatMap(t=>[t,aliases[t]||'']),...v.chapters.map(c=>c[1]),...v.series.map(s=>s.title)].join('|'));
- v.full=v.search+'|'+v.books.map(b=>b.search).join('|');
-}
-const tags=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a)||a.localeCompare(b,'ja'));
 const groups={
  'AI・計算の理論':'AI 生成AI 機械学習 大規模言語モデル AI倫理 アルゴリズム 数学 乱数 数理モデル 情報理論 計算理論 量子コンピュータ 物理',
  '開発・データ':'プログラミング ソフトウェア開発 API オープンソース ノーコード 言語設計 Lisp マークアップ言語 OS UNIX バグ データベース データ構造 文字コード データ可視化 情報整理 分散システム',
@@ -56,22 +48,49 @@ const groups={
  '番組・企画':'初期回 入門 ゲスト おたより クイズ 雑談 リスナー ライブ 日常 用語・名前'
 };
 
-if(tags.some(t=>!Object.values(groups).some(g=>g.split(' ').includes(t)))) groups['ほかの分野']=tags.filter(t=>!Object.values(groups).some(g=>g.split(' ').includes(t))).join(' ');
+function refreshGroups(){
+ delete groups['ほかの分野'];
+ if(tags.some(t=>!Object.values(groups).some(g=>g.split(' ').includes(t)))) groups['ほかの分野']=tags.filter(t=>!Object.values(groups).some(g=>g.split(' ').includes(t))).join(' ');
+}
 const groupIndex=t=>Object.values(groups).findIndex(g=>g.split(' ').includes(t));
 function time(n){return [Math.floor(n/3600)||null,Math.floor(n/60)%60,n%60].filter(x=>x!==null).map((x,i)=>i?String(x).padStart(2,'0'):x).join(':')}
 const date=v=>v.date.replace(/(\d{4})(\d\d)(\d\d)/,'$1.$2.$3');
 const channel=v=>v.num.startsWith('初期')?'ゆる言語学ラジオ':'ゆるコンピュータ科学ラジオ';
 const yt=v=>'https://www.youtube.com/watch?v='+v.id;
-const ext=(url,label,css='')=>`<a class="${css}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ${icon('out')}</a>`;
+const ext=(url,label,css='')=>!/^https?:\/\//i.test(url)?label:`<a class="${css}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ${icon('out')}</a>`;
 const bind=(s,fn)=>$(s).addEventListener('click',fn);
 const modal=$('#modal'), body=$('#dialogBody');
 let storageOK=true;
 function read(k,def){try{return JSON.parse(localStorage.getItem('yurulib.v1.'+k))??def}catch{return def}}
 function save(k,v){try{localStorage.setItem('yurulib.v1.'+k,JSON.stringify(v))}catch{storageOK=false}}
-const loadSet=k=>new Set([read(k,[])].flat().filter(id=>byID.has(id)));
+const loadSet=k=>new Set([read(k,[])].flat().filter(id=>typeof id==='string'&&/^[\w-]{11}$/.test(id)));
 let saved=loadSet('saved'), watched=loadSet('watched'),view=read('view','grid')==='list'?'list':'grid';
 const filters={year:'公開年',from:'チャンネル・形式',duration:'再生時間',kind:'参考資料',series:'シリーズ',seen:'視聴状況'};
-const options={year:[...new Set(all.map(v=>v.date.slice(0,4)))],from:['本編','ゆる言語学ラジオ 初期4回','ライブ'],duration:['30分未満','30〜45分未満','45〜60分未満','60分以上'],kind:[...types,'資料あり','資料未掲載'],series:series.map(s=>s.title).sort((a,b)=>a.localeCompare(b,'ja')),seen:['未視聴','視聴済み']};
+function indexCatalog(data){
+ const {videos,refs,series}=data;
+ const all=[...videos].reverse(),byID=new Map(videos.map(v=>[v.id,v]));
+ const counts=new Map();
+ refs.forEach((r,i)=>{r.idx=i;r.episodes=[];r.search=normalize([r.title,r.author,r.kind].join('|'))});
+ for(const v of all){
+  v.series=series.filter(s=>s.videos.includes(v.id));
+  v.books=v.refs.map(i=>v.links[i]?{...refs[i],url:v.links[i]}:refs[i]);v.books.forEach(b=>b.episodes.push(v));
+  v.tags.forEach(t=>counts.set(t,(counts.get(t)||0)+1));
+  v.search=normalize([v.title,v.id,v.summary,v.num,v.date,v.num.startsWith('初期')?'ゆる言語学ラジオ':'ゆるコンピュータ科学ラジオ',
+   ...v.tags.flatMap(t=>[t,aliases[t]||'']),...v.chapters.map(c=>c[1]),...v.series.map(s=>s.title)].join('|'));
+  v.full=v.search+'|'+v.books.map(b=>b.search).join('|');
+ }
+ const tags=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a)||a.localeCompare(b,'ja'));
+ const options={year:[...new Set(all.map(v=>v.date.slice(0,4)))],from:['本編','ゆる言語学ラジオ 初期4回','ライブ'],duration:['30分未満','30〜45分未満','45〜60分未満','60分以上'],kind:[...types,'資料あり','資料未掲載'],series:series.map(s=>s.title).sort((a,b)=>a.localeCompare(b,'ja')),seen:['未視聴','視聴済み']};
+ return {db:data,videos,refs,series,all,byID,tags,counts,options};
+}
+function installIndex(index){
+ ({db,videos,refs,series,all,byID,tags,counts,options}=index);
+ refreshGroups();
+ $('#total').textContent=videos.length;
+ $('#recent').textContent='最新の収録回　'+date(all[0])+' 公開';
+}
+installIndex(indexCatalog(JSON.parse($('#data').textContent)));
+$('#data').remove();
 const defaults=()=>({page:'videos',q:'',tags:[],match:'all',sort:'new',type:'',ref:'',...Object.fromEntries(Object.keys(filters).map(k=>[k,'']))});
 const inList=(a,s)=>a.includes(s)?s:'';
 const sortsFor=p=>p==='refs'?['new','old','freq','name']:['new','old','short','long','many'];
@@ -137,7 +156,7 @@ function notify(msg){
 const tagBtn=(t,quick=false)=>`<button class="${quick?'':'tag c'+groupIndex(t)}" data-tag="${esc(t)}" aria-pressed="${state.tags.includes(t)}"><b>#</b>${esc(t)}</button>`;
 const bookmark=(v,full=false)=>`<button class="save ${full?'action':'iconbtn'}" title="${saved.has(v.id)?'保存を解除':'保存する'}" aria-label="${saved.has(v.id)?'保存を解除':'保存する'}　${esc(v.title)}" data-save="${v.id}" aria-pressed="${saved.has(v.id)}">${icon('bookmark')}${full?(saved.has(v.id)?'保存済み':'保存する'):''}</button>`;
 function cover(v){
- return `<div class="cover"><img loading="lazy" decoding="async" alt="" width="320" height="180" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg">${v.duration?`<span class="time">${time(v.duration)}</span>`:''}${watched.has(v.id)?`<span class="seen">${icon('check')}視聴済み</span>`:''}</div>`
+ return `<div class="cover"><img loading="lazy" decoding="async" alt="" width="320" height="180" referrerpolicy="no-referrer" src="${covers[v.id]?'data:image/jpeg;base64,'+covers[v.id]:'https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg'}">${v.duration?`<span class="time">${time(v.duration)}</span>`:''}${watched.has(v.id)?`<span class="seen">${icon('check')}視聴済み</span>`:''}</div>`
 }
 function listSources(v){
  if(view!=='list')return '';
@@ -182,7 +201,7 @@ function render(){
  results=find(state);
  if($('#q').value!==state.q)$('#q').value=state.q;
  $('#clearQ').hidden=!state.q;
- $('#savedCount').textContent=saved.size||'';
+ $('#savedCount').textContent=[...saved].filter(id=>byID.has(id)).length||'';
  $$('nav button').forEach(b=>b.dataset.page===p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  $('#quick').innerHTML=['AI','暗号','アルゴリズム','プログラミング'].map(t=>tagBtn(t,true)).join('')+`<button class="alltags" data-action="tags">${icon('grid')}すべてのタグ</button>`;
  const label=results.length+(p==='refs'?'件':'本');
@@ -300,11 +319,11 @@ function about(){
  const n=videos.filter(v=>v.refs.length).length, chapters=videos.reduce((n,v)=>n+v.chapters.length,0);
  openPanel('ゆるコン図書館について',`<div class="panel-pad prose">
  <p>「ゆるコンピュータ科学ラジオ」の公開動画を、分野や参考資料から探せる非公式の索引です。番組や出演者とは関係ありません。</p>
- <h3>収録範囲</h3><p>初回の全件照合は${db.asof}です。毎時17分・47分に公式フィードの確認を予約し、新しい動画を追加します。${ext('https://www.youtube.com/@yurucom','公式チャンネル')}の通常動画${videos.length-early-live}本、ライブ${live}本、${ext('https://www.youtube.com/playlist?list=PL911pe0HjN9iZEulk_blX31GEnnTzcXOW','ゆる言語学ラジオの初期4回')}（#63〜66）の計${videos.length}本です。${ext('https://www.youtube.com/playlist?list=PL0GEQcnC7e3auBOwpAdGRufSsy-uomSJP','公式の全まとめ')}で初回確認時に非公開だった3枠と、テーマ別リストにのみあった非公開2枠は除いています。一覧の本編番号は通常動画の公開順です。公開日は日本時間です。</p>
+ <h3>収録範囲</h3><p>初回の全件照合は${esc(db.asof)}です。毎時17分・47分に公式フィードの確認を予約し、新しい動画を追加します。${ext('https://www.youtube.com/@yurucom','公式チャンネル')}の通常動画${videos.length-early-live}本、ライブ${live}本、${ext('https://www.youtube.com/playlist?list=PL911pe0HjN9iZEulk_blX31GEnnTzcXOW','ゆる言語学ラジオの初期4回')}（#63〜66）の計${videos.length}本です。${ext('https://www.youtube.com/playlist?list=PL0GEQcnC7e3auBOwpAdGRufSsy-uomSJP','公式の全まとめ')}で初回確認時に非公開だった3枠と、テーマ別リストにのみあった非公開2枠は除いています。一覧の本編番号は通常動画の公開順です。公開日は日本時間です。</p>
  <h3>要約・タグ・目次</h3><p>各回のタイトル、公式の概要欄、目次から独自に要約・分類しています。タグは全${tags.length}種で、複数のタグを選べます。時刻付き目次は全${chapters.toLocaleString()}項目です。字幕や全編の聞き取りに基づく索引ではありません。</p>
  <h3>本・論文とその他の資料</h3><p>${n}本から書籍${refs.filter(r=>r.kind==='書籍').length}点、論文${refs.filter(r=>r.kind==='論文').length}点を含む${refs.length}点を整理しました。資料名と種別で同じものをまとめています。書籍には漫画・雑誌、論文には学位論文などを含みます。原論文や書名を補った項目は詳細に注記しました。</p>
  <p>番組共通の告知などは除きました。口頭でのみ紹介された資料や非公開情報は網羅していません。紹介先には番組が掲載した購入リンクや短縮URLも含まれます。リンク先の内容は変更されることがあります。</p>
- <h3>自動更新について</h3><p>新着はタイトル・概要欄・目次の語句を使って要約とタグを作り、参考文献などの記載から書籍・論文や関連資料を抽出します。公開直後や記載形式によっては、掲載の遅れや抜け、誤分類が生じる場合があります。新着の収録中は説明の変更も確認します。サムネイルはYouTubeから読み込みます。</p><h3>使い方</h3><p>スペース区切りで複数語を検索できます。「#AI」のように入力すると、タグが完全に一致する回を探せます。「/」で検索欄に移動し、Esc で詳細を閉じます。「おまかせ」は現在の結果から1本選びます。保存・視聴状況はお使いのブラウザだけに記録します。</p></div>`,'about-panel');
+ <h3>自動更新について</h3><p>新着はタイトル・概要欄・目次の語句を使って要約とタグを作り、参考文献などの記載から書籍・論文や関連資料を抽出します。公開直後や記載形式によっては、掲載の遅れや抜け、誤分類が生じる場合があります。フィードに掲載中の新着は説明の変更も確認します。<br>画面を開いたとき、復帰したとき、表示中は5分ごとに公開版と照合します。一覧の更新アイコンで今すぐ確認できます。接続が切れても現在の一覧はそのまま使えます。サムネイルはYouTubeから読み込みます。</p><h3>使い方</h3><p>スペース区切りで複数語を検索できます。「#AI」のように入力すると、タグが完全に一致する回を探せます。「/」で検索欄に移動し、Esc で詳細を閉じます。「おまかせ」は現在の結果から1本選びます。保存・視聴状況はお使いのブラウザだけに記録します。</p></div>`,'about-panel');
 }
 function exportCSV(){
  const quote=s=>'"'+String(s).replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';
@@ -338,7 +357,7 @@ const actions={
  mode:()=>commit({match:state.match==='all'?'any':'all'}),
  top:()=>window.scrollTo(0,0),csv:exportCSV,more:()=>{limit+=24;showCards(true)},all:()=>{limit=Infinity;showCards(true)},
  random:()=>{const pool=state.page==='refs'?[...new Set(results.flatMap(r=>r.episodes))]:results;if(pool.length)detailView(pool[Math.floor(Math.random()*pool.length)])},
- copy:async()=>{const url=location.href.split('#')[0]+'#video='+detail.id;
+ copy:async()=>{const url=publicRoot+'#video='+detail.id;
  try{if(navigator.share){await navigator.share({title:detail.title,url});return}
  await navigator.clipboard.writeText(url);panelStatus('詳細ページのURLをコピーしました')}catch(e){if(e.name!=='AbortError')panelStatus('詳細ページ　'+url)}}
 };
@@ -367,14 +386,13 @@ window.addEventListener('keydown',e=>{
  if(e.key==='/'&&!modal.open&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!/input|select/i.test(e.target.tagName)){e.preventDefault();$('#q').focus();$('#q').select()}
 });
 window.addEventListener('scroll',()=>$('.totop').hidden=window.scrollY<620,{passive:true});
-window.addEventListener('storage',()=>{saved=loadSet('saved');watched=loadSet('watched');render();if(detail)detailView(detail,modal.scrollTop,true)});
+window.addEventListener('storage',e=>{if(e.key==='yurulib.v1.catalog')return;saved=loadSet('saved');watched=loadSet('watched');render();if(detail)detailView(detail,modal.scrollTop,true)});
 document.addEventListener('error',e=>{
  const img=e.target;
  if(img instanceof HTMLImageElement && img.closest('.cover')){
   img.hidden=true;img.parentElement.classList.add('missing');
  }
 },true);
-$('#recent').textContent='最新の収録回　'+date(all[0])+' 公開';
 function route(){
  closeModal(false);state=params();limit=history.state?.limit||24;render();
  const id=new URLSearchParams(location.hash.slice(1)).get('video');
@@ -382,4 +400,122 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 route();
+
+// The release manifest is small. Only fetch the catalog when its content changes.
+const syncButton=$('#syncNow'), syncLabel=$('#syncLabel');
+const period=5*60*1000;
+const fingerprint=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
+async function fetchText(resource){
+ const cancel=new AbortController(), timer=setTimeout(()=>cancel.abort(),18000);
+ try{
+  const response=await fetch(publicRoot+resource,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:cancel.signal});
+  if(!response.ok)throw Error('No release available');
+  return await response.text();
+ }finally{clearTimeout(timer)}
+}
+async function verifiedIndex(raw,status){
+ if(typeof raw!=='string'||raw.length>18000000||!fingerprint(status.catalogSha256))throw Error('Bad release');
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+ const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+ if(hash!==status.catalogSha256)throw Error('Version mismatch');
+ const data=JSON.parse(raw);
+ const {videos:next,refs:books,series:shows}=data;
+ if(!Array.isArray(next)||next.length<videos.length||next.length!==status.videos||next.at(-1).id!==status.latest||
+    !Array.isArray(books)||books.length!==status.references||!Array.isArray(shows))throw Error('Incomplete catalog');
+ const validID=id=>typeof id==='string'&&/^[\w-]{11}$/.test(id);
+ const text=x=>typeof x==='string';
+ const positive=n=>Number.isInteger(n)&&n>=0;
+ for(const v of next){
+  if(!validID(v.id)||!text(v.num)||!text(v.title)||!text(v.summary)||!text(v.date)||!/^\d{8}$/.test(v.date)||
+     !positive(v.duration)||!v.tags.length||!v.tags.every(t=>text(t)&&!/[\s<>"&]/.test(t))||
+     !v.refs.every(i=>positive(i)&&i<books.length)||!v.links||!v.notes||
+     !v.chapters.every(([sec,title])=>positive(sec)&&text(title)))throw Error('Bad episode');
+ }
+ if(!books.every(r=>types.includes(r.kind)&&text(r.title)&&text(r.author)&&text(r.url))||
+    !shows.every(s=>text(s.title)&&/^[\w-]+$/.test(s.id)&&s.videos.every(validID)))throw Error('Bad resources');
+ const index=indexCatalog(data);
+ if(index.byID.size!==next.length||!videos.every(v=>index.byID.has(v.id))||index.tags.length!==status.tags)throw Error('Missing entries');
+ return index;
+}
+function useRelease(index,hash){
+ const previous=state.ref===''?null:refs[+state.ref];
+ const current=detail?.id, top=modal.scrollTop;
+ const draft=$('#q').value;
+ const anchor=window.scrollY>$('#results').offsetTop?$$('#cards .item').find(el=>el.getBoundingClientRect().bottom>0):null;
+ const y=anchor?.getBoundingClientRect().top;
+ installIndex(index);
+ version=hash;
+ if(previous){
+  const id=refs.findIndex(r=>r.title===previous.title&&r.kind===previous.kind);
+  state.ref=id<0?'':String(id);
+ }
+ const deepLink=new URLSearchParams(location.hash.slice(1)).get('video');
+ state={...params(),ref:state.ref};
+ backStack.forEach(item=>item.video=byID.get(item.video.id));
+ render();
+ if(draft!==state.q&&document.activeElement===$('#q'))$('#q').value=draft;
+ if(current)detailView(byID.get(current),top,true);
+ else if(!modal.open&&byID.has(deepLink))detailView(byID.get(deepLink));
+ else if(previous)updateURL();
+ if(anchor){
+  const next=$('#cards [data-id="'+anchor.dataset.id+'"]');
+  if(next)window.scrollBy(0,next.getBoundingClientRect().top-y);
+ }
+}
+function syncState(label,description,failed=false){
+ syncLabel.textContent=label;
+ syncButton.toggleAttribute('data-failed',failed);
+ syncButton.title=description+'。今すぐ確認';
+ syncButton.setAttribute('aria-label',syncButton.title);
+}
+let lastAttempt=0;
+async function refreshCatalog(manual=false){
+ if(syncButton.disabled)return;
+ syncButton.disabled=true;
+ lastAttempt=Date.now();
+ syncLabel.textContent='確認中';
+ try{
+  const status=JSON.parse(await fetchText('status.json?t='+lastAttempt));
+  if(!fingerprint(status.catalogSha256))throw Error('Invalid release status');
+  let message='公開版と一致しています';
+  if(status.catalogSha256!==version){
+   const raw=await fetchText('catalog.json?v='+status.catalogSha256);
+   const next=await verifiedIndex(raw,status);
+   const added=next.videos.length-videos.length;
+   useRelease(next,status.catalogSha256);
+   if(localFile){
+    try{localStorage.setItem('yurulib.v1.catalog',JSON.stringify({raw,status}))}catch{}
+   }
+   message=added?'新着動画を'+added+'本追加しました':'動画の情報を更新しました';
+   notify(message);
+  }else if(manual)notify(message);
+  const time=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false});
+  syncState('自動更新 '+time,time+' に公開版を確認しました');
+ }catch{
+  syncState('再確認','公開版の確認に失敗しました。表示中の一覧を保持しています',true);
+  if(manual)notify('更新を確認できませんでした。自動で再試行します');
+ }finally{syncButton.disabled=false}
+}
+async function startUpdates(){
+ syncButton.disabled=true;
+ if(localFile){
+  try{
+   const cache=read('catalog',null);
+   if(cache&&cache.status.videos>=videos.length&&cache.status.catalogSha256!==version){
+    useRelease(await verifiedIndex(cache.raw,cache.status),cache.status.catalogSha256);
+   }
+  }catch{ /* Keep the embedded copy if the optional local cache is unreadable. */ }
+ }
+ syncButton.disabled=false;
+ refreshCatalog();
+ setInterval(()=>{if(!document.hidden)refreshCatalog()},period);
+}
+bind('#syncNow',()=>refreshCatalog(true));
+window.addEventListener('online',()=>refreshCatalog());
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshCatalog()});
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&Date.now()-lastAttempt>10000)refreshCatalog();
+});
+startUpdates();
+
 })();

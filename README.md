@@ -6,6 +6,10 @@
 
 ## 更新の仕組み
 
+開いた画面は起動時と表示中の5分ごと、タブへの復帰時や再接続時にサイトの公開データを確認します。一覧の横にある「自動更新」の時刻は、その端末で最後に公開版と照合した時刻です。ボタンを押すと今すぐ確認できます。YouTubeの巡回は別の処理で行います。
+
+変更がある場合のみ、公開した `dist/catalog.json` を取得して `status.json` のハッシュと照合します。動画・出典・タグの一覧を一緒に更新し、検索条件、しおりや視聴状況は維持します。通信が切れたり配信中のファイルが一致しなかったりした場合は元の一覧を表示し、次回再試行します。
+
 GitHub Actions が毎時17分・47分の設定で[公式チャンネルの公開フィード](https://www.youtube.com/feeds/videos.xml?channel_id=UCpLu0KjNy616-E95gPx7LZg)を確認します。配信側の反映や[GitHub Actionsの混雑](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)によって掲載が遅れる場合があります。
 
 - 初期収録分は catalog.json、新着は updates.json で管理。取得した概要欄の全文は保存しません。
