@@ -1,1 +1,76 @@
-{}
+{
+  "D_XWjrrNEcU": {
+    "chapters": [
+      [
+        0,
+        "銀行はなぜ法外な手数料を取る?"
+      ],
+      [
+        61,
+        "PayPayの送金手数料が無料なワケ"
+      ],
+      [
+        157,
+        "他行への送金は難しい"
+      ],
+      [
+        432,
+        "全国の銀行を束ねる全銀システム"
+      ],
+      [
+        704,
+        "海外送金はボリすぎ?"
+      ],
+      [
+        1271,
+        "銀行はインターネットに似てる"
+      ],
+      [
+        1589,
+        "世界的プラットフォームはないの?"
+      ],
+      [
+        1972,
+        "世界中に気楽に送金できる"
+      ]
+    ],
+    "date": "20261220",
+    "duration": 0,
+    "id": "D_XWjrrNEcU",
+    "incomplete": false,
+    "live": false,
+    "published": "2026-12-20T09:45:37+09:00",
+    "signature": "225f30c2ca82005828693e8e93e7567eb3b57c1e23fa7eb34c229445b6e73c90",
+    "sources": [
+      {
+        "author": "全銀ネット",
+        "kind": "Web",
+        "title": "全銀システムとは",
+        "url": "https://www.zengin-net.jp/zengin_system/"
+      },
+      {
+        "author": "楽天銀行",
+        "kind": "Web",
+        "title": "送金人に伝える情報",
+        "url": "https://www.rakuten-bank.co.jp/geo/incoming/flow-02.html"
+      },
+      {
+        "author": "米下院金融サービス委員会 公聴会",
+        "kind": "Web",
+        "title": "Examining Facebook's Proposed Cryptocurrency and Its Impact on Consumers, Investors, and the American Financial System",
+        "url": "https://www.govinfo.gov/content/pkg/CHRG-116hhrg39740/html/CHRG-116hhrg39740.htm"
+      },
+      {
+        "author": "Diem",
+        "kind": "Web",
+        "title": "Statement by Diem CEO Stuart Levey on the Sale of the Diem Group’s Assets to Silvergate",
+        "url": "https://www.diem.com/en-us/updates/stuart-levey-statement-diem-asset-sale/"
+      }
+    ],
+    "summary": "銀行の手数料、高すぎませんか？ 「銀行はなぜ法外な手数料を取る？」を取り上げ、「銀行はインターネットに似てる」にも触れる。",
+    "tags": [
+      "インターネット"
+    ],
+    "title": "銀行の手数料はなぜ高いのか？"
+  }
+}
