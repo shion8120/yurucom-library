@@ -1,4 +1,100 @@
 {
+  "3WG46Ddll0I": {
+    "chapters": [
+      [
+        0,
+        "プログラミング言語の脆弱性とは"
+      ],
+      [
+        102,
+        "PHPはC言語で書かれている"
+      ],
+      [
+        354,
+        "高級はオートマ車、低級はマニュアル車"
+      ],
+      [
+        923,
+        "C言語が曲者だった"
+      ],
+      [
+        1645,
+        "脆弱性を体験しよう"
+      ],
+      [
+        2354,
+        "脆弱性も仕組みで解決"
+      ],
+      [
+        2707,
+        "Surfsharkで個人情報を守りたい"
+      ]
+    ],
+    "date": "20261227",
+    "duration": 2941,
+    "id": "3WG46Ddll0I",
+    "incomplete": false,
+    "live": false,
+    "published": "2026-12-27T09:45:26+09:00",
+    "signature": "8880a01665abedb268df1e085ede1e5831f8039c1ee5c2a524709b4264641f1f",
+    "sources": [
+      {
+        "author": "David Patterson, John Hennessy",
+        "kind": "書籍",
+        "title": "コンピュータの構成と設計 MIPS Edition 第6版 上",
+        "url": "https://link.amazon/B04vcGud6"
+      },
+      {
+        "author": "David Patterson, John Hennessy",
+        "kind": "書籍",
+        "title": "コンピュータの構成と設計 MIPS Edition 第6版 下",
+        "url": "https://link.amazon/B09ykTBdV"
+      },
+      {
+        "author": "高市早苗",
+        "kind": "Web",
+        "title": "皆様に、今夜に対応して頂きたい大至急のお願いです。",
+        "url": "https://x.com/takaichi_sanae/status/2112890642590564386"
+      },
+      {
+        "author": "Calif Research",
+        "kind": "Web",
+        "title": "PHP2Shell by Calif Research",
+        "url": "https://calif.io/php2shell/"
+      },
+      {
+        "author": "The PHP Foundation",
+        "kind": "Web",
+        "title": "Today's PHP Security Release, and How We're Strengthening PHP Security",
+        "url": "https://thephp.foundation/blog/2026/10/21/todays-php-security-release-and-how-were-strengthening-php-security/"
+      },
+      {
+        "author": "Wikimedia Commons",
+        "kind": "Web",
+        "title": "File:Altair_8800.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Altair_8800.jpg"
+      },
+      {
+        "author": "",
+        "kind": "その他",
+        "title": "ライセンス：CC BY-SA 3.0 （トリミングして使用）",
+        "url": ""
+      },
+      {
+        "author": "MITS",
+        "kind": "Web",
+        "title": "altair 8800 basic REFERENCE MANUAL VERSION 4.1",
+        "url": "https://www.bitsavers.org/pdf/mits/Altair_8800_BASIC_4.1_Reference_Jul77.pdf"
+      }
+    ],
+    "summary": "PHPの脆弱性って、結局なんだったの？ 「PHPはC言語で書かれている」を取り上げ、「脆弱性も仕組みで解決」にも触れる。",
+    "tags": [
+      "セキュリティ",
+      "プログラミング",
+      "言語設計"
+    ],
+    "title": "PHPの脆弱性って、結局なんだったの？"
+  },
   "D_XWjrrNEcU": {
     "chapters": [
       [
